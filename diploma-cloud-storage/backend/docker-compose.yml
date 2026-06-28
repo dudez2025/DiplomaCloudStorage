@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: cloud_storage_db
+    environment:
+      POSTGRES_DB: cloud_storage
+      POSTGRES_USER: cloud_user
+      POSTGRES_PASSWORD: cloud_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloud_user -d cloud_storage"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: .
+    container_name: cloud_storage_backend
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cloud_storage
+      SPRING_DATASOURCE_USERNAME: cloud_user
+      SPRING_DATASOURCE_PASSWORD: cloud_password
+      STORAGE_PATH: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  uploads:
